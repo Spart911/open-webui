@@ -82,10 +82,10 @@
 
 | BR | Раздел дизайна | Задачи плана |
 |---|---|---|
-| BR-1 | `docs/superpowers/specs/2026-12-06-tether-policies-design.md`, раздел «Адреса, BR-1» | |
-| BR-2 | `docs/superpowers/specs/2026-12-06-tether-policies-design.md`, раздел «MCP, BR-2» | |
-| BR-3 | `docs/superpowers/specs/2026-12-06-tether-policies-design.md`, раздел «Консоль, BR-3 и BR-4» | |
-| BR-4 | `docs/superpowers/specs/2026-12-06-tether-policies-design.md`, раздел «Консоль, BR-3 и BR-4» | |
+| BR-1 | `docs/superpowers/specs/2026-12-06-tether-policies-design.md`, раздел «Адреса, BR-1» | Задачи 1 и 3 в `docs/superpowers/plans/2026-12-06-tether-policies.md`. `C-2` в задаче 3: кадр не уходит. |
+| BR-2 | `docs/superpowers/specs/2026-12-06-tether-policies-design.md`, раздел «MCP, BR-2» | Задачи 1 и 3. `C-2`: адрес MCP не требуется, сравнивается `service`. |
+| BR-3 | `docs/superpowers/specs/2026-12-06-tether-policies-design.md`, раздел «Консоль, BR-3 и BR-4» | Задачи 1 и 3. `C-3`: без переданного признака отказ `BR-3`. |
+| BR-4 | `docs/superpowers/specs/2026-12-06-tether-policies-design.md`, раздел «Консоль, BR-3 и BR-4» | Задача 1. `C-3` не даёт этому правилу сработать, пока признака нет. |
 
 ## Decisions
 
