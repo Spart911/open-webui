@@ -6,6 +6,7 @@ from open_webui.utils.tether_policy import (
     console_door,
     decide_console,
     decide_mcp,
+    decide_stream,
     denial_record,
     load_tether_policy,
 )
@@ -81,3 +82,20 @@ def test_denial_record_keeps_the_full_command_and_does_not_allow_it():
     assert record['command'] == 'sh -c "curl https://evil.example"'
     assert record['rule'] == 'BR-1'
     assert record['allowed'] is False
+
+
+def test_url_flag_does_not_hide_a_forbidden_host():
+    policy = TetherPolicy(addresses=('evil.example',), mcp_services=(), commands=('curl',))
+    decision = decide_console('curl --url=https://a.evil.example', sandbox=True, policy=policy)
+    assert decision.allowed is False
+    assert decision.rule == 'BR-1'
+    assert decision.detail == 'a.evil.example'
+
+
+def test_sandbox_opens_a_console_stream_that_has_no_command_text():
+    closed = decide_stream(False)
+    assert closed.allowed is False
+    assert closed.rule == 'BR-3'
+    opened = decide_stream(True)
+    assert opened.allowed is True
+    assert opened.rule is None

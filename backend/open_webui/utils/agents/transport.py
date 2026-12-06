@@ -11,13 +11,7 @@ from fastapi import HTTPException
 
 from open_webui.env import AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL
 from open_webui.utils.machines import get_machine_client, get_machine_url, resolve_machine_connection
-from open_webui.utils.tether_policy import (
-    decide_console,
-    denial_record,
-    load_tether_policy,
-    refusal_text,
-    sandbox_for_url,
-)
+from open_webui.utils.tether_policy import decide_stream, denial_record, refusal_text, sandbox_for_url
 
 
 class MachineTransport:
@@ -45,12 +39,11 @@ class MachineTransport:
         return cls(*resolved, resolved[0].get('instance_user_id', user.id))
 
     async def _guard_tether_agent(self, path: str) -> None:
-        # BR-1, BR-3, BR-4. Constraints: C-1, C-2, C-3. До client.request и ws_connect.
+        # BR-3. Constraints: C-2, C-3. До client.request и ws_connect.
         if not str(self.url).startswith('tether://') or not str(path).startswith('/agents/'):
             return
-        policy = await load_tether_policy()
         sandbox = await sandbox_for_url(self.user_id, self.url)
-        decision = decide_console(None, sandbox, policy)
+        decision = decide_stream(sandbox)
         if not decision.allowed:
             denial_record(str(self.user_id), urlparse(self.url).hostname or '', decision)
             raise HTTPException(status_code=403, detail=refusal_text(decision))

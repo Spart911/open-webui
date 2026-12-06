@@ -32,7 +32,7 @@ from open_webui.utils.browser import browser_access, create_browser_token
 from open_webui.utils.tether import RelayInterrupted, get_machine_connections
 from open_webui.utils.tether_policy import (
     console_door,
-    decide_console,
+    decide_stream,
     denial_record,
     load_tether_policy,
     refusal_text,
@@ -940,11 +940,10 @@ async def _proxy_terminal_websocket(
         await ws.close(code=4003, reason='Machine URL not configured')
         return
 
-    # BR-3. Constraints: C-1, C-2, C-3. Кадр терминала не уходит, пока нет признака песочницы.
+    # BR-3. Constraints: C-2, C-3. Без признака песочницы кадр не уходит. С признаком строка команды здесь не видна.
     if urlsplit(base_url).scheme == 'tether' and (session_id is not None or stream_path == 'execute'):
-        policy = await load_tether_policy()
         sandbox = await sandbox_for_url(user.id, base_url)
-        decision = decide_console(None, sandbox, policy)
+        decision = decide_stream(sandbox)
         if not decision.allowed:
             denial_record(user.id, urlsplit(base_url).hostname or '', decision)
             await ws.close(code=4003, reason=refusal_text(decision))

@@ -44,6 +44,13 @@ def decide_console(command: str | None, sandbox: bool, policy: TetherPolicy) -> 
     return PolicyDecision(True, None, text, None)
 
 
+def decide_stream(sandbox: bool) -> PolicyDecision:
+    # BR-3. У websocket и агента нет строки command. Constraints: C-2, C-3.
+    if not sandbox:
+        return PolicyDecision(False, 'BR-3', None, None)
+    return PolicyDecision(True, None, None, None)
+
+
 def _allowlist(value: object) -> tuple[str, ...]:
     if not isinstance(value, list):
         return ()
@@ -127,17 +134,26 @@ def _command_allowed(command: str, commands: tuple[str, ...]) -> bool:
 def _forbidden_host(command: str, addresses: tuple[str, ...]) -> str | None:
     allowed = {item.lower() for item in addresses}
     for piece in command.split():
-        host = _host(piece)
-        if host is not None and host not in allowed:
-            return host
+        for host in _hosts(piece):
+            if host not in allowed:
+                return host
     return None
 
 
-def _host(piece: str) -> str | None:
+def _hosts(piece: str) -> tuple[str, ...]:
     token = piece.strip('\'"')
-    if '://' not in token:
-        return None
-    hostname = urlparse(token).hostname
-    if not hostname:
-        return None
-    return hostname.lower()
+    found: list[str] = []
+    search = 0
+    while True:
+        marker = token.find('://', search)
+        if marker < 0:
+            break
+        start = marker
+        while start > 0 and (token[start - 1].isalnum() or token[start - 1] in '+-.'):
+            start -= 1
+        if start < marker:
+            hostname = urlparse(token[start:]).hostname
+            if hostname:
+                found.append(hostname.lower())
+        search = marker + 3
+    return tuple(found)
