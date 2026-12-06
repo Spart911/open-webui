@@ -30,6 +30,13 @@ from open_webui.utils.access_control import has_connection_access
 from open_webui.utils.auth import get_admin_user, get_verified_user, get_verified_user_by_token
 from open_webui.utils.browser import browser_access, create_browser_token
 from open_webui.utils.tether import RelayInterrupted, get_machine_connections
+from open_webui.utils.tether_policy import (
+    console_door,
+    decide_console,
+    load_tether_policy,
+    refusal_text,
+    sandbox_for_url,
+)
 from open_webui.utils.headers import bearer_auth_header, normalize_bearer_token
 from open_webui.utils.json_codec import JSONCodec
 from open_webui.utils.machines import MachineError, managed, local as local_machines, ssh as ssh_machines
@@ -580,6 +587,17 @@ async def proxy_machine(
     )
 
 
+def _command_from_execute_body(raw: bytes) -> str | None:
+    try:
+        payload = json.loads(raw)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    command = payload.get('command')
+    return command if isinstance(command, str) else None
+
+
 async def _proxy_machine(server_id, path, request, user, *, context, browser_auth=None):
     if not ENABLE_TOOL_SERVERS:
         return JSONResponse({'error': 'Tool servers are disabled'}, status_code=403)
@@ -659,6 +677,19 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
     if content_type:
         headers['Content-Type'] = content_type
 
+    # BR-1, BR-3, BR-4. Constraints: C-1, C-2, C-3. Отказ до клиента релея.
+    execute_body = None
+    if urlsplit(base_url).scheme == 'tether':
+        policy = await load_tether_policy()
+        sandbox = await sandbox_for_url(user.id, base_url)
+        command = None
+        if request.method.upper() == 'POST' and safe_path.lstrip('/').rstrip('/') == 'execute':
+            execute_body = await request.body()
+            command = _command_from_execute_body(execute_body)
+        decision = console_door(base_url, request.method, safe_path, command, sandbox, policy)
+        if decision is not None and not decision.allowed:
+            return JSONResponse({'detail': refusal_text(decision)}, status_code=403)
+
     if connection.get('template_id') and safe_path == 'files/preview' and request.method == 'POST':
         browser_token = create_browser_token(
             server_id,
@@ -682,8 +713,11 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
     )
 
     try:
-        has_body = 'content-length' in request.headers or 'transfer-encoding' in request.headers
-        body = request.stream() if has_body else None
+        if execute_body is not None:
+            body = execute_body
+        else:
+            has_body = 'content-length' in request.headers or 'transfer-encoding' in request.headers
+            body = request.stream() if has_body else None
 
         upstream_response = await session.request(
             method=request.method,
@@ -903,6 +937,15 @@ async def _proxy_terminal_websocket(
     if not base_url:
         await ws.close(code=4003, reason='Machine URL not configured')
         return
+
+    # BR-3. Constraints: C-1, C-2, C-3. Кадр терминала не уходит, пока нет признака песочницы.
+    if urlsplit(base_url).scheme == 'tether' and (session_id is not None or stream_path == 'execute'):
+        policy = await load_tether_policy()
+        sandbox = await sandbox_for_url(user.id, base_url)
+        decision = decide_console(None, sandbox, policy)
+        if not decision.allowed:
+            await ws.close(code=4003, reason=refusal_text(decision))
+            return
 
     # Build upstream WebSocket URL (no token in URL)
     ws_base = base_url.replace('https://', 'wss://').replace('http://', 'ws://')

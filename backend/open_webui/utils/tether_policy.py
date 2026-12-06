@@ -56,6 +56,45 @@ async def load_tether_policy() -> TetherPolicy:
     )
 
 
+def refusal_text(decision: PolicyDecision) -> str:
+    rule = decision.rule or 'BR'
+    return f'Сервер не отправил действие через Tether ({rule})'
+
+
+def explicit_sandbox(presence: object) -> bool:
+    # C-3: hello это поле не пишет. Истина только если признак уже лежит в presence.
+    return isinstance(presence, dict) and presence.get('sandbox') is True
+
+
+async def sandbox_for_url(user_id: str, url: str) -> bool:
+    from open_webui.utils.tether import hub
+
+    connection_id = urlparse(url).hostname
+    if not user_id or not connection_id:
+        return False
+    return explicit_sandbox(await hub.presence(user_id, connection_id))
+
+
+def console_door(
+    url: str,
+    method: str,
+    path: str,
+    command: str | None,
+    sandbox: bool,
+    policy: TetherPolicy,
+) -> PolicyDecision | None:
+    # BR-1, BR-3, BR-4. Constraints: C-2, C-3. None — это не консольная дверь Tether.
+    if urlparse(url).scheme != 'tether':
+        return None
+    normalized = path.lstrip('/')
+    verb = method.upper()
+    if verb == 'GET' and (normalized == 'execute' or normalized.startswith('execute/')):
+        return None
+    if verb == 'POST' and normalized.rstrip('/') == 'execute':
+        return decide_console(command, sandbox, policy)
+    return None
+
+
 def decide_mcp(service: str, policy: TetherPolicy) -> PolicyDecision:
     if service in policy.mcp_services:
         return PolicyDecision(True, None, None, None)

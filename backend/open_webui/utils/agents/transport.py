@@ -10,6 +10,7 @@ from fastapi import HTTPException
 
 from open_webui.env import AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL
 from open_webui.utils.machines import get_machine_client, get_machine_url, resolve_machine_connection
+from open_webui.utils.tether_policy import decide_console, load_tether_policy, refusal_text, sandbox_for_url
 
 
 class MachineTransport:
@@ -36,7 +37,18 @@ class MachineTransport:
             raise ValueError('Select an accessible machine to use agents')
         return cls(*resolved, resolved[0].get('instance_user_id', user.id))
 
+    async def _guard_tether_agent(self, path: str) -> None:
+        # BR-1, BR-3, BR-4. Constraints: C-1, C-2, C-3. До client.request и ws_connect.
+        if not str(self.url).startswith('tether://') or not str(path).startswith('/agents/'):
+            return
+        policy = await load_tether_policy()
+        sandbox = await sandbox_for_url(self.user_id, self.url)
+        decision = decide_console(None, sandbox, policy)
+        if not decision.allowed:
+            raise HTTPException(status_code=403, detail=refusal_text(decision))
+
     async def request(self, method, path, body=None):
+        await self._guard_tether_agent(path)
         async with get_machine_client(
             self.url, self.user_id, service=self.service, timeout=aiohttp.ClientTimeout(total=30), trust_env=True
         ) as client:
@@ -74,6 +86,8 @@ class MachineTransport:
         try:
             while not self.closed:
                 try:
+                    connect_path = f'/agents/sessions/{self.session_id}/connect'
+                    await self._guard_tether_agent(connect_path)
                     async with get_machine_client(
                         self.url,
                         self.user_id,

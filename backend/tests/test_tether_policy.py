@@ -1,6 +1,12 @@
 import pytest
 from open_webui.models.config import Config
-from open_webui.utils.tether_policy import TetherPolicy, decide_console, decide_mcp, load_tether_policy
+from open_webui.utils.tether_policy import (
+    TetherPolicy,
+    console_door,
+    decide_console,
+    decide_mcp,
+    load_tether_policy,
+)
 
 
 def test_listed_host_and_command_pass_when_sandbox_is_known():
@@ -47,3 +53,21 @@ async def test_missing_config_is_an_empty_policy(monkeypatch):
     monkeypatch.setattr(Config, 'get', fake_get)
     policy = await load_tether_policy()
     assert policy == TetherPolicy(addresses=(), mcp_services=(), commands=())
+
+
+def test_status_get_is_not_a_console_door():
+    policy = TetherPolicy(addresses=(), mcp_services=(), commands=())
+    assert console_door('tether://device', 'GET', 'execute/abc/status', None, False, policy) is None
+
+
+def test_post_execute_on_tether_is_closed_without_sandbox():
+    policy = TetherPolicy(addresses=('ok.example',), mcp_services=(), commands=('curl',))
+    decision = console_door('tether://device', 'POST', 'execute', 'curl https://ok.example', False, policy)
+    assert decision is not None
+    assert decision.allowed is False
+    assert decision.rule == 'BR-3'
+
+
+def test_plain_http_machine_is_not_a_door():
+    policy = TetherPolicy(addresses=(), mcp_services=(), commands=())
+    assert console_door('http://terminal.local', 'POST', 'execute', 'curl https://evil.example', False, policy) is None
