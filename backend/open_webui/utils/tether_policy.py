@@ -1,11 +1,17 @@
 """Чистые решения политик Tether. Модуль ничего не отправляет.
 
 BR-1, BR-2, BR-3, BR-4.
-Constraints: C-2, C-3.
+Constraints: C-1, C-2, C-3.
 """
 
 from dataclasses import dataclass
 from urllib.parse import urlparse
+
+from open_webui.models.config import Config
+
+ADDRESS_ALLOWLIST_KEY = 'tether.address_allowlist'
+MCP_ALLOWLIST_KEY = 'tether.mcp_allowlist'
+COMMAND_ALLOWLIST_KEY = 'tether.command_allowlist'
 
 
 @dataclass(frozen=True)
@@ -33,6 +39,21 @@ def decide_console(command: str | None, sandbox: bool, policy: TetherPolicy) -> 
     if host is not None:
         return PolicyDecision(False, 'BR-1', text, host)
     return PolicyDecision(True, None, text, None)
+
+
+def _allowlist(value: object) -> tuple[str, ...]:
+    if not isinstance(value, list):
+        return ()
+    return tuple(item for item in value if isinstance(item, str))
+
+
+async def load_tether_policy() -> TetherPolicy:
+    # C-1: каждый вызов читает Config. Списки не кэшируются в модуле.
+    return TetherPolicy(
+        addresses=_allowlist(await Config.get(ADDRESS_ALLOWLIST_KEY)),
+        mcp_services=_allowlist(await Config.get(MCP_ALLOWLIST_KEY)),
+        commands=_allowlist(await Config.get(COMMAND_ALLOWLIST_KEY)),
+    )
 
 
 def decide_mcp(service: str, policy: TetherPolicy) -> PolicyDecision:

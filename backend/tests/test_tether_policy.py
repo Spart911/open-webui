@@ -1,4 +1,6 @@
-from open_webui.utils.tether_policy import TetherPolicy, decide_console, decide_mcp
+import pytest
+from open_webui.models.config import Config
+from open_webui.utils.tether_policy import TetherPolicy, decide_console, decide_mcp, load_tether_policy
 
 
 def test_listed_host_and_command_pass_when_sandbox_is_known():
@@ -35,3 +37,13 @@ def test_mcp_uses_service_token_only():
     assert decide_mcp('github', policy).allowed is True
     assert decide_mcp('GitHub', policy).allowed is False
     assert decide_mcp('GitHub', policy).rule == 'BR-2'
+
+
+@pytest.mark.asyncio
+async def test_missing_config_is_an_empty_policy(monkeypatch):
+    async def fake_get(key, default=None):
+        return default
+
+    monkeypatch.setattr(Config, 'get', fake_get)
+    policy = await load_tether_policy()
+    assert policy == TetherPolicy(addresses=(), mcp_services=(), commands=())

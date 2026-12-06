@@ -16,6 +16,12 @@ from open_webui.models.oauth_sessions import OAuthSessions
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.utils.headers import bearer_auth_header, get_custom_headers
 from open_webui.utils.machines import MANAGED_SCHEMES
+from open_webui.utils.tether_policy import (
+    ADDRESS_ALLOWLIST_KEY,
+    COMMAND_ALLOWLIST_KEY,
+    MCP_ALLOWLIST_KEY,
+    load_tether_policy,
+)
 from open_webui.utils.mcp.client import MCPClient
 from open_webui.utils.oauth import (
     OAUTH_MAX_FIELD_SIZE,
@@ -337,6 +343,38 @@ class MachineConnection(BaseModel):
 
     server_type: str | None = None
     model_config = ConfigDict(extra='allow')
+
+
+class TetherPolicyForm(BaseModel):
+    # BR-1, BR-2, BR-4. Constraints: C-1.
+    addresses: list[str]
+    mcp_services: list[str]
+    commands: list[str]
+
+
+@router.get('/tether')
+async def get_tether_config(user=Depends(get_admin_user)):
+    policy = await load_tether_policy()
+    return {
+        'addresses': list(policy.addresses),
+        'mcp_services': list(policy.mcp_services),
+        'commands': list(policy.commands),
+    }
+
+
+@router.post('/tether')
+async def set_tether_config(form_data: TetherPolicyForm, user=Depends(get_admin_user)):
+    addresses = list(form_data.addresses)
+    mcp_services = list(form_data.mcp_services)
+    commands = list(form_data.commands)
+    await Config.upsert(
+        {
+            ADDRESS_ALLOWLIST_KEY: addresses,
+            MCP_ALLOWLIST_KEY: mcp_services,
+            COMMAND_ALLOWLIST_KEY: commands,
+        }
+    )
+    return {'addresses': addresses, 'mcp_services': mcp_services, 'commands': commands}
 
 
 class MachinesConfigForm(BaseModel):
