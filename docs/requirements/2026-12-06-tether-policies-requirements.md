@@ -82,10 +82,10 @@
 
 | BR | Раздел дизайна | Задачи плана |
 |---|---|---|
-| BR-1 | | |
-| BR-2 | | |
-| BR-3 | | |
-| BR-4 | | |
+| BR-1 | `docs/superpowers/specs/2026-12-06-tether-policies-design.md`, раздел «Адреса, BR-1» | |
+| BR-2 | `docs/superpowers/specs/2026-12-06-tether-policies-design.md`, раздел «MCP, BR-2» | |
+| BR-3 | `docs/superpowers/specs/2026-12-06-tether-policies-design.md`, раздел «Консоль, BR-3 и BR-4» | |
+| BR-4 | `docs/superpowers/specs/2026-12-06-tether-policies-design.md`, раздел «Консоль, BR-3 и BR-4» | |
 
 ## Decisions
 
