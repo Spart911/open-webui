@@ -67,6 +67,8 @@ Baseline — коммит продукта, от которого начат р�
 | `08-submission.md` | Сводка для сдачи: таблица этапов, трассировка `BR-3`, вывод о масштабе |
 | `09-handoff.md` | Этот текст |
 
+Транскрипты чатов Cursor с Superpowers по этой задаче лежат в `docs/pdlc/transcripts/`: пять jsonl, три родительские сессии (постановка PDLC, продолжение политик Tether, чат про Superpowers) и два субагента.
+
 Рядом с папкой, не внутри неё:
 
 - требования: `docs/requirements/2026-12-06-tether-policies-requirements.md`;
