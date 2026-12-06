@@ -1,0 +1,24 @@
+# Подтверждено по коду baseline 926f826eaef6179c092a936eede6c7363e425975.
+# Формулировки, которые код не подтвердил, сюда не входят.
+constraints:
+  - id: C-1
+    statement: >-
+      При UVICORN_WORKERS больше 1 Hub Tether не стартует, если не заданы
+      ни REDIS_URL, ни sentinel-хосты. В этом случае подключение отклоняется.
+    source: backend/open_webui/utils/tether.py:340-342
+    applies_to: [design, plan]
+  - id: C-2
+    statement: >-
+      Сервер ретранслирует кадры на уже подключённый клиент и сам команду
+      на ноутбуке не исполняет. Политика в этом репозитории может не
+      отправить кадр. Она не меняет клиент Tether и не описывает действие,
+      которое клиент выполнил мимо релея.
+    source: backend/open_webui/utils/tether.py:807-815
+    applies_to: [design, plan]
+  - id: C-3
+    statement: >-
+      Рукопожатие hello не сообщает серверу, что подключение в песочнице.
+      Обработчик сохраняет в presence только явно перечисленные поля, и
+      признака песочницы среди них нет.
+    source: backend/open_webui/routers/tether.py:40-78
+    applies_to: [design, plan]
