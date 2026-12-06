@@ -33,6 +33,7 @@ from open_webui.utils.tether import RelayInterrupted, get_machine_connections
 from open_webui.utils.tether_policy import (
     console_door,
     decide_console,
+    denial_record,
     load_tether_policy,
     refusal_text,
     sandbox_for_url,
@@ -688,6 +689,7 @@ async def _proxy_machine(server_id, path, request, user, *, context, browser_aut
             command = _command_from_execute_body(execute_body)
         decision = console_door(base_url, request.method, safe_path, command, sandbox, policy)
         if decision is not None and not decision.allowed:
+            denial_record(user.id, urlsplit(base_url).hostname or '', decision)
             return JSONResponse({'detail': refusal_text(decision)}, status_code=403)
 
     if connection.get('template_id') and safe_path == 'files/preview' and request.method == 'POST':
@@ -944,6 +946,7 @@ async def _proxy_terminal_websocket(
         sandbox = await sandbox_for_url(user.id, base_url)
         decision = decide_console(None, sandbox, policy)
         if not decision.allowed:
+            denial_record(user.id, urlsplit(base_url).hostname or '', decision)
             await ws.close(code=4003, reason=refusal_text(decision))
             return
 

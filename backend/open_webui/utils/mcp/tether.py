@@ -11,7 +11,7 @@ from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.message import SessionMessage
 from open_webui.models.auth_sessions import AuthSessions
 from open_webui.utils.tether import CHUNK, MAX_MESSAGE, RelayClient, RelayInterrupted, hub
-from open_webui.utils.tether_policy import decide_mcp, load_tether_policy, refusal_text
+from open_webui.utils.tether_policy import decide_mcp, denial_record, load_tether_policy, refusal_text
 
 
 class Target:
@@ -25,6 +25,7 @@ class Target:
         policy = await load_tether_policy()
         decision = decide_mcp(self.service, policy)
         if not decision.allowed:
+            denial_record(str(self.user_id), str(self.device_id), decision)
             raise RelayInterrupted(refusal_text(decision))
         presence = await hub.presence(self.user_id, self.device_id)
         if not presence or presence['user'] != self.user_id or self.service not in presence.get('services', []):

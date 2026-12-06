@@ -1,10 +1,12 @@
 import pytest
 from open_webui.models.config import Config
 from open_webui.utils.tether_policy import (
+    PolicyDecision,
     TetherPolicy,
     console_door,
     decide_console,
     decide_mcp,
+    denial_record,
     load_tether_policy,
 )
 
@@ -71,3 +73,11 @@ def test_post_execute_on_tether_is_closed_without_sandbox():
 def test_plain_http_machine_is_not_a_door():
     policy = TetherPolicy(addresses=(), mcp_services=(), commands=())
     assert console_door('http://terminal.local', 'POST', 'execute', 'curl https://evil.example', False, policy) is None
+
+
+def test_denial_record_keeps_the_full_command_and_does_not_allow_it():
+    decision = PolicyDecision(False, 'BR-1', 'sh -c "curl https://evil.example"', 'evil.example')
+    record = denial_record('user-1', 'connection-1', decision)
+    assert record['command'] == 'sh -c "curl https://evil.example"'
+    assert record['rule'] == 'BR-1'
+    assert record['allowed'] is False

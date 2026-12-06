@@ -4,10 +4,13 @@ BR-1, BR-2, BR-3, BR-4.
 Constraints: C-1, C-2, C-3.
 """
 
+import logging
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
 from open_webui.models.config import Config
+
+log = logging.getLogger(__name__)
 
 ADDRESS_ALLOWLIST_KEY = 'tether.address_allowlist'
 MCP_ALLOWLIST_KEY = 'tether.mcp_allowlist'
@@ -93,6 +96,20 @@ def console_door(
     if verb == 'POST' and normalized.rstrip('/') == 'execute':
         return decide_console(command, sandbox, policy)
     return None
+
+
+def denial_record(user_id: str, connection_id: str, decision: PolicyDecision) -> dict:
+    # BR-1, BR-2, BR-3, BR-4. Constraints: C-2. Журнал не меняет отказ и ничего не отправляет.
+    record = {
+        'user_id': user_id,
+        'connection_id': connection_id,
+        'rule': decision.rule,
+        'command': decision.command,
+        'detail': decision.detail,
+        'allowed': False,
+    }
+    log.info('tether_policy_denied %s', record)
+    return record
 
 
 def decide_mcp(service: str, policy: TetherPolicy) -> PolicyDecision:

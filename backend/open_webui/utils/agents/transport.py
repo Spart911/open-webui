@@ -4,13 +4,20 @@ import asyncio
 import contextlib
 import json
 import time
+from urllib.parse import urlparse
 
 import aiohttp
 from fastapi import HTTPException
 
 from open_webui.env import AIOHTTP_CLIENT_SESSION_TOOL_SERVER_SSL
 from open_webui.utils.machines import get_machine_client, get_machine_url, resolve_machine_connection
-from open_webui.utils.tether_policy import decide_console, load_tether_policy, refusal_text, sandbox_for_url
+from open_webui.utils.tether_policy import (
+    decide_console,
+    denial_record,
+    load_tether_policy,
+    refusal_text,
+    sandbox_for_url,
+)
 
 
 class MachineTransport:
@@ -45,6 +52,7 @@ class MachineTransport:
         sandbox = await sandbox_for_url(self.user_id, self.url)
         decision = decide_console(None, sandbox, policy)
         if not decision.allowed:
+            denial_record(str(self.user_id), urlparse(self.url).hostname or '', decision)
             raise HTTPException(status_code=403, detail=refusal_text(decision))
 
     async def request(self, method, path, body=None):
